@@ -65,52 +65,109 @@
         .pop { animation: pop 0.28s ease-out; }
         @keyframes flashGold { 0%{color:#fde047;text-shadow:0 0 18px rgba(253,224,71,.9);} 100%{} }
         .flash-gold { animation: flashGold 0.5s ease-out; }
+
+        #tab-content-exams { scroll-margin-top: 80px; }
+        .phone-only { display: none; }
+
+        /* ===== スマホ（縦・横 共通）: 上の帯を1行にまとめ、ゲーム画面に場所をゆずる ===== */
+        @media (max-width: 640px) and (orientation: portrait), (min-width: 541px) and (max-height: 500px) and (orientation: landscape) {
+            .phone-only { display: inline-flex; }
+            #app-header .phone-hide, #back-row, .key-hint, #controls-label, #stop-btn { display: none; }
+            #app-header { padding: 6px 12px; }
+            #app-header h1 { font-size: 12px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #header-title { min-width: 0; }
+            #header-side { flex-shrink: 0; margin-left: 8px; }
+            #header-side > * { margin-left: 6px; white-space: nowrap; }
+            #total-jumps-display { font-size: 15px; line-height: 1.2; }
+            #header-side .header-btn, #rest-btn-side { align-items: center; min-height: 34px; padding: 0 9px; border-radius: 8px; font-size: 12px; }
+            body.playing #share-btn, body:not(.playing) #rest-btn { display: none; }
+            #control-tools { justify-content: center; margin: 10px 0 0; }
+            #control-tools button { min-height: 34px; font-size: 12px; }
+            #control-panel { display: flex; flex-direction: column-reverse; padding: 8px; }
+        }
+        /* ===== スマホ縦: ゲーム画面を縦に広げる（左右の背景は切り取る。resize() 参照） ===== */
+        @media (max-width: 640px) and (orientation: portrait) {
+            #main-grid { padding: 8px 12px; }
+            #game-column > * { margin-top: 0; margin-bottom: 8px; }
+            #status-bar { padding: 6px 10px; }
+            #status-center { height: 66px; padding: 2px 6px; overflow: hidden; }   /* 文が2行になっても下のボタンが動かない */
+            #mode-badge { display: none; }
+            #trick-name { margin-top: 0; font-size: 18px; line-height: 1.3; }
+            #trick-desc { font-size: 11px; line-height: 1.35; }
+            #combo-display, #best-combo-display { font-size: 24px; line-height: 1.2; }
+            #game-screen { aspect-ratio: auto; height: clamp(260px, calc(100vh - 286px), 400px); height: clamp(260px, calc(100svh - 286px), 400px); }
+        }
+        /* ===== スマホ横: 中央にゲーム、左右の親指の位置にボタン ===== */
+        @media (min-width: 541px) and (max-height: 500px) and (orientation: landscape) {
+            #main-grid { padding: 8px 12px; }
+            #status-bar { display: none; }
+            #game-column > * { margin-top: 0; margin-bottom: 8px; }
+            #game-screen { aspect-ratio: auto; height: calc(100vh - 64px); height: calc(100svh - 64px); }
+            #control-buttons { display: none; }
+            #control-tools { margin-top: 0; }
+
+            body.playing { overflow: hidden; }
+            body.playing #game-column { position: fixed; inset: 0; z-index: 60; background: #0b1120; touch-action: none; }
+            body.playing #game-screen { position: absolute; top: 8px; bottom: 8px; left: 160px; right: 160px; width: auto; height: auto; margin: 0; }
+            body.playing #control-panel { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
+            body.playing #control-tools { display: none; }
+            body.playing #control-buttons { display: block; }
+            body.playing #touch-cross-btn, body.playing #touch-spin-btn { position: absolute; bottom: 16px; width: 136px; height: 52%; }
+            body.playing #touch-cross-btn { left: 12px; }
+            body.playing #touch-spin-btn { right: 12px; }
+            body.playing #status-bar { display: block; position: absolute; top: 12px; left: 12px; width: 136px; padding: 6px; }
+            body.playing #status-bar > * { width: auto; }
+            body.playing #status-bar > :not(:first-child), #mode-badge { display: none; }
+            body.playing #combo-display { font-size: 26px; line-height: 1.2; }
+            body.playing #rest-btn-side { display: inline-flex; position: absolute; top: 12px; right: 12px; }
+        }
+        @media not all and (min-width: 541px) and (max-height: 500px) and (orientation: landscape) { #rest-btn-side { display: none; } }
+        body:not(.playing) #rest-btn-side { display: none; }
     </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden">
 
     <!-- ヘッダー -->
-    <header class="bg-slate-900/90 border-b border-slate-800 py-3 px-4 md:px-6 backdrop-blur-md sticky top-0 z-50">
+    <header id="app-header" class="bg-slate-900/90 border-b border-slate-800 py-3 px-4 md:px-6 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-6xl mx-auto flex justify-between items-center">
-            <div class="flex items-center space-x-3">
-                <span class="text-2xl drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]">⚡</span>
+            <div id="header-title" class="flex items-center space-x-3">
+                <span class="phone-hide text-2xl drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]">⚡</span>
                 <h1 class="text-lg md:text-2xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-amber-500 font-orbitron">
                     MASTER OF ROPE
                 </h1>
             </div>
-            <div class="flex items-center space-x-4 md:space-x-6">
-                <div class="text-right hidden sm:block">
+            <div id="header-side" class="flex items-center space-x-4 md:space-x-6">
+                <div class="phone-hide text-right hidden sm:block">
                     <span class="text-[10px] text-slate-400 block font-bold tracking-widest">RANK</span>
                     <span id="rank-display" class="text-sm md:text-base font-black text-cyan-400 drop-shadow-[0_0_5px_rgba(34,211,224,0.5)]">見習い</span>
                 </div>
                 <div class="text-right">
-                    <span class="text-[10px] text-slate-400 block font-bold tracking-widest">TOTAL JUMPS</span>
+                    <span class="phone-hide text-[10px] text-slate-400 block font-bold tracking-widest">TOTAL JUMPS</span>
                     <span id="total-jumps-display" class="text-xl md:text-2xl font-black text-yellow-400 font-orbitron drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]">0</span>
                 </div>
-                <button onclick="openShareModal('🪢 なわとびの記録')" class="bg-slate-800 hover:bg-sky-900/80 border border-slate-700 text-slate-300 hover:text-sky-300 text-[10px] font-bold py-1 px-2 rounded transition-all">
+                <a href="https://heino-naka.github.io/asobi-jima/?back=1" class="phone-only header-btn bg-slate-800 border border-slate-700 text-sky-200 font-bold no-underline">🏝️ 島へ</a>
+                <button onclick="stopGame()" id="rest-btn" class="phone-only header-btn bg-slate-800 border border-slate-700 text-sky-200 font-bold">⏸ 休む</button>
+                <button onclick="openShareModal('🪢 なわとびの記録')" id="share-btn" class="header-btn bg-slate-800 hover:bg-sky-900/80 border border-slate-700 text-slate-300 hover:text-sky-300 text-[10px] font-bold py-1 px-2 rounded transition-all">
                     📤 シェア
-                </button>
-                <button onclick="confirmReset()" class="bg-slate-800 hover:bg-red-900/80 border border-slate-700 text-slate-300 hover:text-red-300 text-[10px] font-bold py-1 px-2 rounded transition-all">
-                    初期化
                 </button>
             </div>
         </div>
     </header>
 
     <!-- メインコンテンツ -->
-    <main class="max-w-6xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow w-full">
+    <main id="main-grid" class="max-w-6xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow w-full">
 
         <!-- 左側：ゲームスクリーン＆操作パネル -->
-        <div class="lg:col-span-7 flex flex-col space-y-4">
-            <div class="flex justify-end -mb-1"><a href="https://heino-naka.github.io/asobi-jima/?back=1" class="bg-slate-800 hover:bg-sky-900/80 border border-slate-700 text-sky-200 text-xs font-bold py-1.5 px-3 rounded-full transition-all no-underline">🏝️ あそび島へもどる</a></div>
+        <div id="game-column" class="lg:col-span-7 flex flex-col space-y-4">
+            <div id="back-row" class="flex justify-end -mb-1"><a href="https://heino-naka.github.io/asobi-jima/?back=1" class="bg-slate-800 hover:bg-sky-900/80 border border-slate-700 text-sky-200 text-xs font-bold py-1.5 px-3 rounded-full transition-all no-underline">🏝️ あそび島へもどる</a></div>
 
             <!-- ステータスバー（コンボ・技名） -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-4 flex justify-between items-center shadow-lg relative overflow-hidden">
+            <div id="status-bar" class="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-4 flex justify-between items-center shadow-lg relative overflow-hidden">
                 <div class="z-10 text-center w-1/4">
                     <span class="text-[10px] text-slate-400 font-bold block tracking-widest">COMBO</span>
                     <span id="combo-display" class="text-3xl md:text-4xl font-black text-emerald-400 font-orbitron drop-shadow-[0_0_10px_rgba(16,185,129,0.4)]">0</span>
                 </div>
-                <div class="z-10 text-center px-2 py-2 bg-slate-950 rounded-lg border border-slate-800 flex-grow mx-2 md:mx-4 min-h-[60px] flex flex-col justify-center">
+                <div id="status-center" class="z-10 text-center px-2 py-2 bg-slate-950 rounded-lg border border-slate-800 flex-grow mx-2 md:mx-4 min-h-[60px] flex flex-col justify-center">
                     <span id="mode-badge" class="text-[9px] font-bold px-2 py-0.5 rounded absolute top-2 left-1/2 -translate-x-1/2 bg-slate-800 text-slate-300">IDLE</span>
                     <span id="trick-name" class="text-base md:text-xl font-black text-yellow-400 tracking-wider mt-2">READY</span>
                     <span id="trick-desc" class="text-[10px] text-slate-400 mt-0.5 font-bold">準備完了</span>
@@ -122,7 +179,7 @@
             </div>
 
             <!-- ゲームキャンバス -->
-            <div class="relative bg-slate-950 rounded-2xl border-2 border-slate-800 overflow-hidden shadow-2xl aspect-[16/9] w-full flex items-center justify-center">
+            <div id="game-screen" class="relative bg-slate-950 rounded-2xl border-2 border-slate-800 overflow-hidden shadow-2xl aspect-[16/9] w-full flex items-center justify-center">
                 <canvas id="gameCanvas" class="w-full h-full block"></canvas>
 
                 <!-- 検定中バナー（検定モードのときだけ表示） -->
@@ -145,7 +202,7 @@
                         📜 検定を選ぶ（種目一覧へ）
                     </button>
                     <p class="hidden sm:block text-[10px] text-slate-400 mt-3 max-w-[240px] leading-relaxed">
-                        「練習」は合否なしの自由練習です。<br>合否が出る<span class="text-red-300 font-bold">検定</span>は、右の一覧で種目の<span class="text-red-300 font-bold">「挑戦する」</span>を押すと始まります。
+                        「練習」は合否なしの自由練習です。<br>合否が出る<span class="text-red-300 font-bold">検定</span>は、検定の一覧で種目の<span class="text-red-300 font-bold">「挑戦する」</span>を押すと始まります。
                     </p>
                     <div class="mt-2 flex gap-4">
                         <button onclick="openHowto()" class="text-[11px] text-emerald-300 hover:text-emerald-200 underline underline-offset-2 transition-all">🎮 あそびかた</button>
@@ -170,9 +227,9 @@
             </div>
 
             <!-- 操作パネル -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
-                <div class="flex justify-between items-center mb-3">
-                    <span class="text-xs font-bold text-slate-400 tracking-wider">CONTROLS</span>
+            <div id="control-panel" class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
+                <div id="control-tools" class="flex justify-between items-center mb-3">
+                    <span id="controls-label" class="text-xs font-bold text-slate-400 tracking-wider">CONTROLS</span>
                     <div class="flex items-center space-x-2">
                         <button onclick="toggleAssist()" id="assist-btn" class="control-btn bg-slate-700 hover:bg-cyan-700 text-slate-200 text-[10px] font-bold py-1 px-3 rounded transition-all">
                             🧸 アシスト: OFF
@@ -185,16 +242,17 @@
                         </button>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div id="control-buttons" class="grid grid-cols-2 gap-3">
                     <button id="touch-spin-btn" class="control-btn bg-emerald-500 active:bg-emerald-400 hover:bg-emerald-400 text-slate-950 font-black py-5 rounded-xl shadow-[0_4px_0_#047857] active:shadow-[0_0px_0_#047857] active:translate-y-1 transition-all flex flex-col items-center justify-center opacity-50 pointer-events-none">
                         <span class="text-xl">🔄 回す</span>
-                        <span class="text-[10px] opacity-80 mt-1 font-orbitron">SPACE</span>
+                        <span class="key-hint text-[10px] opacity-80 mt-1 font-orbitron">SPACE</span>
                     </button>
                     <button id="touch-cross-btn" class="control-btn bg-amber-500 text-slate-950 font-black py-5 rounded-xl shadow-[0_4px_0_#d97706] active:translate-y-1 transition-all flex flex-col items-center justify-center opacity-50 pointer-events-none">
-                        <span id="touch-cross-text" class="text-xl">🙆 通常</span>
-                        <span class="text-[10px] opacity-80 mt-1 font-orbitron">SHIFT (HOLD/TAP)</span>
+                        <span id="touch-cross-text" class="text-xl">🙆 交差 OFF</span>
+                        <span class="key-hint text-[10px] opacity-80 mt-1 font-orbitron">SHIFT (HOLD/TAP)</span>
                     </button>
                 </div>
+                <button onclick="stopGame()" id="rest-btn-side" class="header-btn bg-slate-800 border border-slate-700 text-sky-200 font-bold">⏸ 休む</button>
             </div>
         </div>
 
@@ -306,6 +364,7 @@
             </p>
             <p class="text-[10px] text-slate-600">⚡ Master of Rope — なわとび練習タイミングゲーム</p>
             <p class="text-[9px] text-slate-700 max-w-md leading-relaxed pt-1">※本作は個人が趣味で制作したオリジナルのなわとび練習ゲームです。特定の検定団体・資格とは関係ありません。</p>
+            <button onclick="confirmReset()" class="!mt-6 bg-slate-800 hover:bg-red-900/80 border border-slate-700 text-slate-400 hover:text-red-300 text-xs font-bold py-2 px-4 rounded transition-all">データを初期化する</button>
         </div>
     </footer>
 
@@ -903,6 +962,15 @@ function updateExamHud(pCombo, pTricks) {
         hud.classList.add('hidden');
     }
 }
+// 検定は「よーい」で一呼吸おいてから跳び始める（一覧から画面が切り替わるため）
+const READY_STEPS = 72;   // 約1.2秒
+let readySteps = 0;
+// ゲーム画面が見えていなければ、ページの上（ゲームの位置）へ戻す
+function showGameScreen() {
+    const g = document.getElementById('game-screen').getBoundingClientRect();
+    const top = document.getElementById('app-header').offsetHeight;
+    if (g.top < top || g.bottom > window.innerHeight) window.scrollTo(0, 0);
+}
 function startGame(mode, examId = null) {
     initAudio();
     // 段位検定のロック確認（前の段位に合格していないと挑戦不可）
@@ -917,6 +985,12 @@ function startGame(mode, examId = null) {
     }
     closeHowto();
     gameState = mode;
+    document.body.classList.add('playing');
+    readySteps = (mode === 'EXAM') ? READY_STEPS : 0;
+    const restLabel = (mode === 'EXAM') ? '⏹ やめる' : '⏸ 休む';
+    document.getElementById('rest-btn').innerText = restLabel;
+    document.getElementById('rest-btn-side').innerText = restLabel;
+    showGameScreen();
     currentExam = examId ? EXAMS.find(e=>e.id===examId) : null;
     lastMode = mode; lastExamId = examId;
     currentCombo = 0; recentTricks = []; lastSingleCrossed = null; examWillPass = false; trickResolved = false; jumpSpinCount = 0;
@@ -947,6 +1021,8 @@ function startGame(mode, examId = null) {
 
 function stopGame() {
     gameState = 'IDLE';
+    document.body.classList.remove('playing');
+    readySteps = 0;
     currentExam = null;
     document.getElementById('exam-hud').classList.add('hidden');
     player.jumpAngle = 0; rope.angle = 0; rope.isSpinning = false;
@@ -1148,13 +1224,17 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const VW = 700, VH = 393.75;
 let viewScale = 1;
+let camX = 0, viewW = VW;   // 画面に映っている範囲（左端と幅）。縦長の画面では左右の背景を切り取る
 function resize() {
     const r = canvas.getBoundingClientRect(); if(r.width===0)return;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = r.width*dpr; canvas.height = r.height*dpr;
-    viewScale = (r.width*dpr)/VW;
+    viewScale = Math.max(r.width/VW, r.height/VH) * dpr;
+    viewW = canvas.width / viewScale;
+    camX = Math.max(0, Math.min(VW - viewW, 272 - viewW/2));   // 272＝キャラとゲージのまんなか
 }
 window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 
 const player = {
     x: 250, y: 220, baseY: 220, w: 32, h: 70, jumpAngle: 0,
@@ -1217,7 +1297,7 @@ btnC.addEventListener('pointerdown', e => {
 // 交差のON/OFF。実際の状態とボタンの表示を必ずそろえる
 function setCross(on) {
     touchCross = on; keys.Shift = on;
-    document.getElementById('touch-cross-text').innerText = touchCross ? "🙅 交差" : "🙆 通常";
+    document.getElementById('touch-cross-text').innerText = touchCross ? "🙅 交差 ON" : "🙆 交差 OFF";
     if (touchCross) {
         btnC.classList.remove('bg-amber-500','text-slate-950','active:shadow-[0_0px_0_#d97706]','shadow-[0_4px_0_#d97706]','active:bg-amber-400','hover:bg-amber-400');
         btnC.classList.add('bg-red-500','text-white','active:shadow-[0_0px_0_#b91c1c]','shadow-[0_4px_0_#b91c1c]','active:bg-red-400','hover:bg-red-400');
@@ -1245,7 +1325,7 @@ function isJust(angle, win) { return angle <= win.justEnd + 0.001; }
 
 function handleSpin() {
     if (gameState !== 'PRACTICE' && gameState !== 'EXAM') return;
-    if (freezeFrames > 0) return;
+    if (freezeFrames > 0 || readySteps > 0) return;
     initAudio();
     // 多重跳び用：回転終盤に再度押すと、その回転を確定して次を即開始
     if (rope.isSpinning && rope.angle > 250) {
@@ -1401,7 +1481,7 @@ let lastCelebrateAt = -999;  // 連続技での過剰演出を防ぐ
 let _gallery = null;         // 観客スロット（生成キャッシュ）
 
 function spawnFirework(){
-    const fx = 70 + Math.random()*(VW-140);
+    const fx = camX + viewW*(0.1 + Math.random()*0.8);
     const fy = 46 + Math.random()*90;          // 空（地面ラインより上）
     const hue = Math.random()*360;
     for (let i=0;i<24;i++){
@@ -1571,8 +1651,9 @@ function step() {
     const gY = player.baseY + player.h - 5;
 
     // --- 物理更新（ヒットストップ中は止める） ---
-    const physicsActive = (gameState==='PRACTICE'||gameState==='EXAM') && freezeFrames===0;
+    const physicsActive = (gameState==='PRACTICE'||gameState==='EXAM') && freezeFrames===0 && readySteps===0;
     if (freezeFrames>0) freezeFrames--;
+    if (readySteps>0 && --readySteps===0) addFloater(player.x, player.y-30, "はじめ！", "#fde047", 24);
 
     if (gameState === 'IDLE') {
         stamina = Math.min(maxStamina, stamina + 0.8);
@@ -1632,7 +1713,7 @@ function step() {
 }
 
 function draw() {
-    ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+    ctx.setTransform(viewScale, 0, 0, viewScale, -camX*viewScale, 0);
     // 画面揺れ
     let ox=0, oy=0;
     if (shake.t>0){ const m=shake.mag*(shake.t/14); ox=(Math.random()*2-1)*m; oy=(Math.random()*2-1)*m; }
@@ -1802,7 +1883,7 @@ function draw() {
     if (gameState==='PRACTICE' || gameState==='EXAM') drawVerticalGauge();
 
     // --- HUD (スタミナバー) ---
-    const bW=160, bH=12, bX=20, bY=VH-30;
+    const bW=160, bH=12, bX=camX+20, bY=VH-30;
     const lowSt = (stamina/maxStamina) < 0.25;
     ctx.strokeStyle = lowSt && (Math.floor(Date.now()/150)%2===0) ? "#ef4444" : "#334155";
     ctx.lineWidth=2; ctx.strokeRect(bX,bY,bW,bH);
@@ -1811,6 +1892,14 @@ function draw() {
     ctx.fillRect(bX+2, bY+2, Math.max(0,(bW-4)*sR), bH-4);
     ctx.fillStyle="#cbd5e1"; ctx.font="bold 10px 'Orbitron', sans-serif";
     ctx.fillText(`STAMINA ${Math.floor(sR*100)}%`, bX, bY-6);
+
+    if (readySteps > 0) {
+        ctx.font = "900 34px 'Noto Sans JP', sans-serif"; ctx.textAlign = 'center';
+        ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(2,6,23,0.85)';
+        ctx.strokeText('よーい…', camX + viewW/2, 130);
+        ctx.fillStyle = '#fde047'; ctx.fillText('よーい…', camX + viewW/2, 130);
+        ctx.textAlign = 'left';
+    }
 
     drawEffects();
 
@@ -2122,6 +2211,7 @@ function drawVerticalGauge() {
     // 押したあとは暗くする。しゃがみきったら、次の踏み切り（JUST）を狙えるようにまた明るくする
     const done = pressed && !(player.isGrounded && player.prepProg >= 0.5);
     const a = player.jumpAngle;
+    const ready = readySteps > 0;             // 「よーい」のあいだは、押す合図を出さない
 
     // ポインタ位置と受付状態
     let ptrY = null, active = false, perfectNow = false, justNow = false, inPrep = false;
@@ -2130,7 +2220,7 @@ function drawVerticalGauge() {
         const dip = Math.sin((player.prepProg||0) * Math.PI); // 0→1→0
         ptrY = takeoffY + dip * greyPx;
         inPrep = true;
-        justNow = !done && !rope.isSpinning && isJust(a, win);
+        justNow = !ready && !done && !rope.isSpinning && isJust(a, win);
     } else if (a <= win.goodEnd) {
         // 受付ウィンドウ：地面ラインから上へ 緑→オレンジ
         ptrY = takeoffY - (a / win.goodEnd) * airPx;
