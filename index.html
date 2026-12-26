@@ -325,7 +325,7 @@
             <ul class="text-sm text-slate-200 leading-relaxed space-y-2.5 font-bold">
                 <li>① キャラは<span class="text-yellow-300">自動でジャンプ</span>します。</li>
                 <li>② キャラ脇の<span class="text-emerald-400">縦ゲージ</span>。体が緑のうちに<span class="text-emerald-400">「回す」</span>を押す。</li>
-                <li>③ 緑で押せたら<span class="text-emerald-400">PERFECT</span>。真ん中の黄色なら<span class="text-yellow-300">JUST</span>でもっと高得点！</li>
+                <li>③ 緑で押せたら<span class="text-emerald-400">PERFECT</span>。緑に入る瞬間の黄色なら<span class="text-yellow-300">JUST</span>でもっと高得点！</li>
                 <li>④ 空中で連打すると<span class="text-cyan-300">二重跳び</span>。「交差」で技が増える。</li>
             </ul>
             <button onclick="startGame('PRACTICE')" class="control-btn w-full mt-5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg py-3 rounded-full transition-all active:scale-95">▶ 練習スタート</button>
@@ -942,7 +942,7 @@ function startGame(mode, examId = null) {
 
     player.jumpAngle = 0; player.isGrounded = true;
     rope.angle = 0; rope.isSpinning = false;
-    currentRots = []; firstPressAngle = null; firstPressJust = false; crossStreak = 0; jumpSpinCount = 0;
+    currentRots = []; firstPressAngle = null; firstPressJust = false; earlyJust = false; crossStreak = 0; jumpSpinCount = 0;
 }
 
 function stopGame() {
@@ -1205,6 +1205,7 @@ const keys = { Shift: false };
 let touchCross = false;
 let firstPressAngle = null; // このジャンプで最初に回した瞬間の角度（判定用）
 let firstPressJust = false; // その最初の1押しがJUSTだったか（全技共通。2回転目以降は見ない）
+let earlyJust = false;      // 踏み切り直前（地面にいる間）のJUST。床を離れるときに firstPressJust へ引きつぐ
 
 const btnS = document.getElementById('touch-spin-btn');
 const btnC = document.getElementById('touch-cross-btn');
@@ -1237,12 +1238,13 @@ function getPressWindow() {
     // PERFECTの幅。アシスト中は広げるが、実際に成功する範囲（goodEnd）は超えない
     const base = (180 - 360 / spin * ps) * (save.assist ? 1.3 : 1);
     const perfectEnd = Math.min(Math.max(24, Math.min(base, 176)) * 0.6, goodEnd);
-    // JUST＝緑の中心の前後2コマ（約0.07秒）。アシスト中は前後3コマ。緑が短いときも、その半分までに収める
-    const justHalf = Math.min(ps * (save.assist ? 3 : 2), perfectEnd * 0.25);
-    const justStart = perfectEnd / 2 - justHalf, justEnd = perfectEnd / 2 + justHalf;
-    return { perfectEnd, goodEnd, justStart, justEnd };
+    // JUST＝床を離れる瞬間（グレーと緑の境目の線）の前後2コマ（約0.08秒）。アシスト中は前後3コマ
+    const justPre = ps * (save.assist ? 3 : 2);        // 線の手前。角度では 360-justPre から360まで
+    const justEnd = Math.min(justPre, goodEnd);        // 線の後
+    return { perfectEnd, goodEnd, justPre, justEnd };
 }
-function isJust(angle, win) { return angle >= win.justStart && angle <= win.justEnd; }
+function isEarlyJust(angle, win) { return angle >= 360 - win.justPre - 0.001; }
+function isJust(angle, win) { return angle <= win.justEnd + 0.001 || isEarlyJust(angle, win); }
 
 function handleSpin() {
     if (gameState !== 'PRACTICE' && gameState !== 'EXAM') return;
@@ -1255,12 +1257,14 @@ function handleSpin() {
     }
     if (!rope.isSpinning) {
         rope.isSpinning = true; rope.angle = 1;
+        const win = getPressWindow();
+        // 踏み切り直前のJUSTは、前のジャンプの続きではなく「次のジャンプの1回転目」として数える
+        if (isEarlyJust(player.jumpAngle, win)) { earlyJust = true; jumpSpinCount = 0; }
         jumpSpinCount++;                                   // この回転は何回転目か
         if (firstPressAngle === null) {
             firstPressAngle = player.jumpAngle;
-            // 押した瞬間のゲージで決める（空中で交差に変えると幅が動くため）。
             // 踏み切り前に回し始めた縄が先に1回転していたら、これは最初の1押しではない
-            firstPressJust = currentRots.length === 0 && isJust(firstPressAngle, getPressWindow());
+            firstPressJust = currentRots.length === 0 && isJust(firstPressAngle, win);
         }
         playSwoosh(rope.getSpeed() / 20);
         stamina -= rope.getCost() * (1 + (jumpSpinCount - 1) * 0.7);  // 回転を重ねるほど大幅消耗
@@ -1350,7 +1354,7 @@ function fail() {
         updateExamHud();
         if (examLives > 0) {
             // まだ挑戦継続。連続カウントだけリセットして仕切り直し。
-            currentCombo = 0; currentRots = []; recentTricks = []; firstPressAngle = null; firstPressJust = false; jumpSpinCount = 0;
+            currentCombo = 0; currentRots = []; recentTricks = []; firstPressAngle = null; firstPressJust = false; earlyJust = false; jumpSpinCount = 0;
             addFloater(player.x, player.y - 10, `ミス！ のこり ♥×${examLives}`, "#f87171", 20);
             setStatus(`ミス…のこり ${examLives}回（連続はリセット、跳び続けてOK）`, "red");
             document.getElementById('trick-name').innerText = "MISS";
@@ -1365,7 +1369,7 @@ function fail() {
         addFloater(player.x, player.y - 10, "ひっかかった！", "#f87171", 22);
         setStatus("引っかかった！タイミングが遅すぎ", "red");
         document.getElementById('trick-name').innerText = "FAIL";
-        currentCombo = 0; currentRots = []; recentTricks = []; firstPressAngle = null; firstPressJust = false; jumpSpinCount = 0;
+        currentCombo = 0; currentRots = []; recentTricks = []; firstPressAngle = null; firstPressJust = false; earlyJust = false; jumpSpinCount = 0;
         updateUI();
     }
 }
@@ -1605,7 +1609,10 @@ function step() {
 
         if (player.jumpAngle >= 360) {
             player.jumpAngle = 0;
-            currentRots = []; firstPressAngle = null; firstPressJust = false; examWillPass = false; trickResolved = false; jumpSpinCount = 0;
+            currentRots = []; examWillPass = false; trickResolved = false;
+            if (earlyJust) { firstPressAngle = 0; firstPressJust = true; }     // 踏み切り直前の1押しを引きつぐ
+            else { firstPressAngle = null; firstPressJust = false; jumpSpinCount = 0; }
+            earlyJust = false;
         }
 
         const rad = (player.jumpAngle*Math.PI)/180;
@@ -2101,7 +2108,7 @@ function drawSneaker(x, y, accent) {
 
 // 縦タイミングゲージ：キャラクターの脇に表示。
 //  グレー(下)=予備動作（接地してためている区間）。ポインタがここを上りきると…
-//  緑(PERFECT)に入った瞬間に踏み切ってジャンプ。緑→オレンジ(GOOD)が入力受付。緑の中心の黄色はJUST。
+//  緑(PERFECT)に入った瞬間に踏み切ってジャンプ。緑→オレンジ(GOOD)が入力受付。境目の線をまたぐ黄色がJUST。
 //  ジャンプの高さに連動して緑＋オレンジの長さもレベルで伸びる。
 function drawVerticalGauge() {
     const win = getPressWindow();
@@ -2120,7 +2127,9 @@ function drawVerticalGauge() {
     const greenTopY = takeoffY - greenPx;
     const orangeTopY = greenTopY - orangePx;  // ゲージ最上部
 
-    const done = firstPressAngle !== null;
+    const pressed = firstPressAngle !== null;
+    // 押したあとは暗くする。しゃがみきったら、次の踏み切り（JUST）を狙えるようにまた明るくする
+    const done = earlyJust || (pressed && !(player.isGrounded && player.prepProg >= 0.5));
     const a = player.jumpAngle;
 
     // ポインタ位置と受付状態
@@ -2130,12 +2139,13 @@ function drawVerticalGauge() {
         const dip = Math.sin((player.prepProg||0) * Math.PI); // 0→1→0
         ptrY = takeoffY + dip * greyPx;
         inPrep = true;
+        justNow = !done && !rope.isSpinning && isJust(a, win);
     } else if (a <= win.goodEnd) {
         // 受付ウィンドウ：地面ラインから上へ 緑→オレンジ
         ptrY = takeoffY - (a / win.goodEnd) * airPx;
         active = !done;
         perfectNow = a <= win.perfectEnd;
-        justNow = isJust(a, win);
+        justNow = active && isJust(a, win);
     } // それ以降（頂点〜下降）はポインタ非表示＝今回の受付終了
 
     // 背景パネル
@@ -2162,11 +2172,11 @@ function drawVerticalGauge() {
         ctx.restore();
     }
 
-    // 黄色（JUST）：緑の中心の狭い帯
-    const justY = takeoffY - (win.justEnd / win.goodEnd) * airPx;
-    const justPx = (win.justEnd - win.justStart) / win.goodEnd * airPx;
-    ctx.fillStyle = done ? "#64748b" : (active && justNow) ? "#fef9c3" : "#fde047";
-    ctx.fillRect(gx-gw/2, justY, gw, justPx);
+    // 黄色（JUST）：境目の線をまたぐ帯。上下それぞれ、ポインタが実際に通る位置に合わせる
+    const justUp = (win.justEnd / win.goodEnd) * airPx;
+    const justDown = Math.sin(win.justPre / 180 * Math.PI) * greyPx;
+    ctx.fillStyle = done ? "#64748b" : justNow ? "#fef9c3" : "#fde047";
+    ctx.fillRect(gx-gw/2, takeoffY-justUp, gw, justUp+justDown);
 
     // 踏み切りライン（＝地面ライン）＆グレー下端
     ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2;
@@ -2176,7 +2186,7 @@ function drawVerticalGauge() {
 
     // ポインタ ►（ゲージ左に置き、右＝ゲージを指す）
     if (ptrY !== null) {
-        ctx.fillStyle = active ? (justNow ? "#fef9c3" : perfectNow ? "#34d399" : "#fbbf24") : (inPrep ? "#cbd5e1" : "#94a3b8");
+        ctx.fillStyle = justNow ? "#fef9c3" : active ? (perfectNow ? "#34d399" : "#fbbf24") : (inPrep ? "#cbd5e1" : "#94a3b8");
         ctx.beginPath();
         ctx.moveTo(gx-gw/2-3, ptrY);
         ctx.lineTo(gx-gw/2-13, ptrY-7);
@@ -2194,14 +2204,14 @@ function drawVerticalGauge() {
     }
 
     // 「いま！」サイン（キャラ左）
-    if (active && !rope.isSpinning) {
+    if ((active || justNow) && !rope.isSpinning) {
         const pulse = 0.55 + 0.45*Math.sin(Date.now()/85);
         ctx.globalAlpha = pulse;
         ctx.fillStyle = justNow ? "#fef9c3" : perfectNow ? "#34d399" : "#fbbf24";
         ctx.font = "900 17px 'Noto Sans JP',sans-serif"; ctx.textAlign = "center";
         ctx.fillText("いま！", player.x - 46, player.y + 8);
         ctx.globalAlpha = 1; ctx.textAlign = "left";
-    } else if (inPrep && !done && (player.prepProg||0) > 0.45) {
+    } else if (inPrep && !pressed && !earlyJust && (player.prepProg||0) > 0.45) {
         // 予備動作の後半に「ためて…」で構えを促す
         ctx.globalAlpha = 0.5 + 0.3*Math.sin(Date.now()/120);
         ctx.fillStyle = "#cbd5e1";
